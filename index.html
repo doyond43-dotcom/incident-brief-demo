@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Incident Brief</title>
+  <style>
+    :root { --ink:#111; --muted:#666; --hair:#e6e6e6; --bg:#fafafa; }
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:16px/1.45 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;}
+    .page{max-width:860px;margin:28px auto;padding:0 18px 60px;}
+    .topline{display:flex;justify-content:space-between;align-items:flex-start;color:var(--muted);font-size:12.5px;border-bottom:1px solid var(--hair);padding-bottom:10px;margin-bottom:18px;}
+    .title{letter-spacing:.02em;text-transform:uppercase}
+    .card{background:#fff;border:1px solid var(--hair);border-radius:10px;padding:18px;margin:14px 0;}
+    .h1{font-size:24px;line-height:1.2;margin:0 0 6px;}
+    .sub{color:var(--muted);margin:0 0 14px;}
+    .q{margin:14px 0 8px;font-weight:600;}
+    .help{color:var(--muted);font-size:13px;margin:0 0 10px;}
+    .row{display:flex;flex-wrap:wrap;gap:10px;}
+    button, .pill{
+      appearance:none;border:1px solid var(--hair);background:#fff;color:var(--ink);
+      padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:600;
+    }
+    button.primary{background:#111;color:#fff;border-color:#111;}
+    button.ghost{background:#fff;}
+    button:active{transform:translateY(1px)}
+    select,input,textarea{
+      width:100%;padding:10px 12px;border:1px solid var(--hair);border-radius:10px;font:inherit;background:#fff;
+    }
+    textarea{min-height:120px;resize:vertical}
+
+    /* OLD checkbox grid (kept, but we override with card layout below) */
+    .checks{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
+    label.chk{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-weight:600}
+    label.chk span{font-weight:600}
+    label.chk small{display:block;color:var(--muted);font-weight:500}
+
+    /* ✅ NEW: Card-style stacked options (fixes the broken “split blocks”) */
+    .choice-list { display:flex; flex-direction:column; gap:10px; margin-top:10px; }
+    .choice-card{
+      display:flex; gap:12px; align-items:flex-start;
+      border:1px solid var(--hair); border-radius:14px;
+      padding:12px; cursor:pointer; user-select:none;
+      background:#fff;
+    }
+    .choice-card:hover{ background:#fafafa; }
+    .choice-card input{ margin-top:3px; width:16px; height:16px; }
+    .choice-text{ display:flex; flex-direction:column; gap:4px; }
+    .choice-head{ font-weight:600; }
+    .choice-desc{ font-size:13px; color:var(--muted); line-height:1.35; }
+
+    .quote{border-left:3px solid var(--hair);padding:10px 14px;margin:8px 0;color:var(--ink);background:#fcfcfc;border-radius:8px;}
+    .memo p{margin:10px 0}
+    .memo h2{font-size:14px;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12.5px;color:var(--muted)}
+    .footerline{margin-top:14px;padding-top:10px;border-top:1px solid var(--hair);color:var(--muted);font-size:12.5px}
+    .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+    .hidden{display:none !important}
+
+    /* Print styling */
+    @media print{
+      body{background:#fff}
+      .topline,.no-print{display:none !important}
+      .page{max-width:none;margin:0;padding:0}
+      .card{border:none;border-radius:0;padding:0;margin:0}
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="topline">
+      <div class="title">Incident Brief</div>
+      <div class="mono" id="metaLine"></div>
+    </div>
+
+    <!-- INPUT -->
+    <div class="card no-print" id="inputCard">
+      <h1 class="h1">Tell me what happened.</h1>
+      <p class="sub">You won’t break anything by answering imperfectly.</p>
+
+      <div class="q">1) What best describes what just happened?</div>
+      <div class="row" id="eventTypeRow"></div>
+
+      <div class="q">2) When did the interaction happen?</div>
+      <p class="help">Approximate is completely fine.</p>
+      <input type="date" id="dateOfEvent" />
+
+      <div class="q">3) How did it happen?</div>
+      <p class="help">Choose what feels closest.</p>
+      <select id="method">
+        <option value="">Select…</option>
+        <option>In person</option>
+        <option>Phone / video</option>
+        <option>Email</option>
+        <option>Text messages</option>
+        <option>Sent files</option>
+        <option>Showed a prototype</option>
+        <option>Other</option>
+      </select>
+
+      <div class="q">4) Was anything agreed to before sharing?</div>
+      <p class="help">This doesn’t determine rights — it just helps organize the conversation.</p>
+      <div class="row" id="agreementRow"></div>
+
+      <div class="q">5) Describe what they learned from you (verbatim)</div>
+      <p class="help">Write this like you’re explaining it to a friend, not a lawyer. Short is okay. Clear is better.</p>
+      <textarea id="disclosureText" placeholder="What did they learn from you?"></textarea>
+
+      <div class="q">6) What happened after?</div>
+      <p class="help">You can select more than one.</p>
+      <div class="checks" id="afterChecks"></div>
+
+      <div class="actions">
+        <button class="primary" id="generateBtn">Generate Record</button>
+        <button class="ghost" id="resetBtn" title="Clears inputs">Reset</button>
+      </div>
+
+      <div class="help" style="margin-top:10px;">
+        Tip: After generation, you can <b>Add clarification</b> without changing the original record.
+      </div>
+    </div>
+
+    <!-- OUTPUT / MEMO -->
+    <div class="card memo" id="memoCard">
+      <div id="memoContent" class="hidden"></div>
+
+      <div class="no-print hidden" id="postActions">
+        <div class="actions">
+          <button id="copyEmailBtn">Copy for Email</button>
+          <button id="copyLinkBtn">Copy Share Link</button>
+          <button id="printBtn">Print / Save as PDF</button>
+          <button id="addClarBtn">Add clarification</button>
+          <button id="reviseBtn">Create revised record</button>
+        </div>
+
+        <div class="hidden" id="clarBox" style="margin-top:12px;">
+          <div class="q">Add clarification (appends with a new timestamp)</div>
+          <textarea id="clarText" placeholder="Add what you want clarified or corrected…"></textarea>
+          <div class="actions">
+            <button class="primary" id="attachClarBtn">Attach clarification</button>
+            <button class="ghost" id="cancelClarBtn">Cancel</button>
+          </div>
+        </div>
+
+        <div class="help" id="shareHint" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/** ---------- Utilities ---------- **/
+function pad2(n){ return String(n).padStart(2,'0'); }
+function nowLocalParts(d=new Date()){
+  const y=d.getFullYear(), m=pad2(d.getMonth()+1), day=pad2(d.getDate());
+  const hh=pad2(d.getHours()), mm=pad2(d.getMinutes());
+  return {y,m,day,hh,mm};
+}
+function formatLocal(d=new Date()){
+  const {y,m,day,hh,mm}=nowLocalParts(d);
+  // readable local string
+  const dateObj = new Date(d);
+  const opts = {year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'};
+  return dateObj.toLocaleString(undefined, opts);
+}
+function tzName(){
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
+  catch(e){ return "Local time"; }
+}
+function randomHex(bytes=2){
+  const a = new Uint8Array(bytes);
+  crypto.getRandomValues(a);
+  return Array.from(a).map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+async function sha256Hex(text){
+  const enc = new TextEncoder().encode(text);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  const arr = Array.from(new Uint8Array(buf));
+  return arr.map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+function b64e(str){
+  return btoa(unescape(encodeURIComponent(str)));
+}
+function b64d(str){
+  return decodeURIComponent(escape(atob(str)));
+}
+
+/** ---------- Config ---------- **/
+const EVENT_TYPES = [
+  { key:"shared_idea", label:"I shared my idea with someone" },
+  { key:"copied", label:"Someone copied my work" },
+  { key:"legal_message", label:"I received a legal message" },
+  { key:"launching", label:"I’m preparing to launch something" }
+];
+
+const AGREEMENTS = [
+  { key:"yes", label:"Yes" },
+  { key:"no", label:"No" },
+  { key:"not_sure", label:"Not sure" }
+];
+
+const AFTERMATH = [
+  { key:"nothing", label:"Nothing yet", note:"No observable follow-up so far" },
+  { key:"stopped", label:"They stopped replying", note:"Communication ended or went silent" },
+  { key:"similar", label:"I saw something similar", note:"A similar product or feature appeared" },
+  { key:"claimed", label:"They claimed ownership", note:"They asserted it was already theirs" },
+  { key:"warning", label:"I received a warning", note:"Threat, takedown, or legal notice" },
+  { key:"other", label:"Other", note:"Something else happened afterward" }
+];
+
+/** ---------- DOM ---------- **/
+const metaLine = document.getElementById('metaLine');
+const eventTypeRow = document.getElementById('eventTypeRow');
+const agreementRow = document.getElementById('agreementRow');
+const afterChecks = document.getElementById('afterChecks');
+const dateOfEvent = document.getElementById('dateOfEvent');
+const method = document.getElementById('method');
+const disclosureText = document.getElementById('disclosureText');
+const generateBtn = document.getElementById('generateBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+const memoContent = document.getElementById('memoContent');
+const postActions = document.getElementById('postActions');
+const copyEmailBtn = document.getElementById('copyEmailBtn');
+const copyLinkBtn = document.getElementById('copyLinkBtn');
+const printBtn = document.getElementById('printBtn');
+const addClarBtn = document.getElementById('addClarBtn');
+const reviseBtn = document.getElementById('reviseBtn');
+const clarBox = document.getElementById('clarBox');
+const clarText = document.getElementById('clarText');
+const attachClarBtn = document.getElementById('attachClarBtn');
+const cancelClarBtn = document.getElementById('cancelClarBtn');
+const shareHint = document.getElementById('shareHint');
+
+let state = {
+  eventType: "",
+  agreement: "",
+  aftermath: new Set(),
+  record: null,
+  clarifications: []
+};
+
+/** ---------- Render choices ---------- **/
+function renderButtons(container, items, onPick){
+  container.innerHTML = "";
+  items.forEach(it=>{
+    const b = document.createElement('button');
+    b.textContent = it.label;
+    b.addEventListener('click', ()=>{
+      onPick(it.key);
+      // visual selected
+      [...container.querySelectorAll('button')].forEach(x=>x.classList.remove('primary'));
+      b.classList.add('primary');
+    });
+    container.appendChild(b);
+  });
+}
+
+/* ✅ PATCHED: renders Section 6 as clickable stacked cards */
+function renderChecks(){
+  afterChecks.innerHTML = "";
+  afterChecks.className = "choice-list";
+
+  AFTERMATH.forEach(it=>{
+    const id = "af_" + it.key;
+
+    const card = document.createElement('label');
+    card.className = "choice-card";
+    card.htmlFor = id;
+
+    const cb = document.createElement('input');
+    cb.type = "checkbox";
+    cb.id = id;
+    cb.checked = state.aftermath.has(it.key);
+    cb.addEventListener('change', ()=>{
+      if(cb.checked) state.aftermath.add(it.key);
+      else state.aftermath.delete(it.key);
+    });
+
+    const textWrap = document.createElement('div');
+    textWrap.className = "choice-text";
+
+    const head = document.createElement('div');
+    head.className = "choice-head";
+    head.textContent = it.label;
+
+    const desc = document.createElement('div');
+    desc.className = "choice-desc";
+    desc.textContent = it.note;
+
+    textWrap.appendChild(head);
+    textWrap.appendChild(desc);
+
+    card.appendChild(cb);
+    card.appendChild(textWrap);
+
+    afterChecks.appendChild(card);
+  });
+}
+
+/** ---------- Record generation ---------- **/
+function buildRecordId(genDate=new Date()){
+  const p = nowLocalParts(genDate);
+  const salt = randomHex(2);
+  return `IR-${p.y}${p.m}${p.day}-${p.hh}${p.mm}-${salt}`;
+}
+
+function cleanAftermathList(keys){
+  const labels = AFTERMATH.filter(a=>keys.includes(a.key)).map(a=>a.label);
+  if(labels.length===0) return ["(none selected)"];
+  return labels.map(x=>`• ${x}`);
+}
+
+function eventTypeLabel(key){
+  return (EVENT_TYPES.find(e=>e.key===key)||{label:key}).label;
+}
+function agreementLabel(key){
+  return (AGREEMENTS.find(a=>a.key===key)||{label:key}).label;
+}
+
+function requireBasics(){
+  const missing = [];
+  if(!state.eventType) missing.push("event type");
+  if(!dateOfEvent.value) missing.push("date");
+  if(!method.value) missing.push("method");
+  if(!state.agreement) missing.push("agreement");
+  if(!disclosureText.value.trim()) missing.push("disclosure text");
+  return missing;
+}
+
+function memoNarrative(rec){
+  // attorney-friendly narrative paragraph
+  const dt = rec.dateOfEventReadable;
+  const meth = rec.method;
+  const agree = rec.agreementLabel.toLowerCase();
+  let after = rec.aftermathKeys.includes("similar") ? "A similar product was later observed." :
+              rec.aftermathKeys.includes("warning") ? "A warning / legal notice was reported." :
+              rec.aftermathKeys.includes("stopped") ? "Communication reportedly ceased afterward." :
+              "Follow-up details were provided below.";
+  return `A ${rec.eventTypeShort} interaction occurred on ${dt} via ${meth}. ` +
+         `Agreement status prior to the interaction was ${agree}. ` + after;
+}
+
+function safeHtml(s){
+  return s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+}
+
+function renderMemo(rec){
+  const clarHtml = state.clarifications.map(c=>`
+    <div class="quote" style="margin-top:10px;">
+      <div class="mono">Clarification added — ${safeHtml(c.at)}</div>
+      <div>“${safeHtml(c.text)}”</div>
+    </div>
+  `).join("");
+
+  const aftermathLines = cleanAftermathList(rec.aftermathKeys);
+
+  memoContent.innerHTML = `
+    <div class="topline" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
+      <div class="title">Incident Recollection Memorandum</div>
+      <div class="mono">
+        Record ID: ${safeHtml(rec.recordId)}<br/>
+        Generated: ${safeHtml(rec.generatedAt)}<br/>
+        Time Zone: ${safeHtml(rec.timeZone)}
+      </div>
+    </div>
+
+    <p class="sub" style="margin-top:10px;">
+      Prepared to assist initial discussion and orientation.<br/>
+      This memorandum contains unverified statements and is not legal advice.
+    </p>
+
+    <p style="font-size:18px;line-height:1.35;margin-top:12px;">
+      ${safeHtml(memoNarrative(rec))}
+    </p>
+
+    <h2>Reported disclosure (verbatim)</h2>
+    <div class="quote">“${safeHtml(rec.disclosureText)}”</div>
+    ${clarHtml}
+
+    <h2>Observed events</h2>
+    <p>${aftermathLines.map(x=>safeHtml(x)).join("<br/>")}</p>
+    <p class="mono">Confidence: self-reported observation</p>
+
+    <h2>Possible clarification points</h2>
+    <p>
+      — Who specifically received the information?<br/>
+      — Do original messages still exist unedited?<br/>
+      — What specific features appear similar?<br/>
+      — Was anyone else present during the discussion?<br/>
+      — Has any part been shown publicly before this interaction?
+    </p>
+
+    <div class="footerline">
+      Client goal: determine exposure risk<br/>
+      This memorandum is a preparatory discussion aid and not a client affidavit or legal opinion.<br/>
+      <span class="mono">Content fingerprint (SHA-256): ${safeHtml(rec.hash)}</span>
+    </div>
+  `;
+
+  memoContent.classList.remove('hidden');
+  postActions.classList.remove('hidden');
+  metaLine.textContent = `${rec.recordId} • ${rec.generatedAt}`;
+}
+
+/** ---------- Share link encoding ---------- **/
+function buildShareLink(rec){
+  // keep it simple: encode the essential data in the URL hash so it never hits a server.
+  const payload = {
+    recordId: rec.recordId,
+    generatedAt: rec.generatedAt,
+    timeZone: rec.timeZone,
+    eventType: rec.eventType,
+    dateOfEvent: rec.dateOfEvent,
+    method: rec.method,
+    agreement: rec.agreement,
+    disclosureText: rec.disclosureText,
+    aftermathKeys: rec.aftermathKeys,
+    clarifications: state.clarifications,
+    hash: rec.hash
+  };
+  const packed = b64e(JSON.stringify(payload));
+  const url = `${location.origin}${location.pathname}#r=${packed}`;
+  return url;
+}
+
+function loadFromHash(){
+  const h = location.hash || "";
+  const m = h.match(/#r=([^&]+)/);
+  if(!m) return null;
+  try{
+    const payload = JSON.parse(b64d(m[1]));
+    return payload;
+  }catch(e){
+    return null;
+  }
+}
+
+/** ---------- Clipboard helpers ---------- **/
+async function copyText(txt){
+  try{
+    await navigator.clipboard.writeText(txt);
+    shareHint.textContent = "Copied.";
+  }catch(e){
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    shareHint.textContent = "Copied.";
+  }
+  setTimeout(()=>shareHint.textContent="", 1400);
+}
+
+function buildEmailText(rec){
+  const aftermathLines = cleanAftermathList(rec.aftermathKeys).join("\n");
+  const clarLines = state.clarifications.map(c=>`Clarification added — ${c.at}\n"${c.text}"\n`).join("\n");
+
+  return (
+`A structured incident record has been shared for preliminary review.
+
+This message does not request action and does not establish representation.
+It transmits a factual reconstruction prepared prior to consultation.
+
+--------------------------------------------------------------------
+
+STRUCTURED INCIDENT RECORD
+
+Record ID: ${rec.recordId}
+Generated: ${rec.generatedAt} (${rec.timeZone})
+
+Category: ${eventTypeLabel(rec.eventType)}
+
+Timeline
+On ${rec.dateOfEventReadable}, the reporting individual interacted with another party via ${rec.method}.
+Agreement status prior to interaction: ${agreementLabel(rec.agreement)}
+
+Disclosed Information (verbatim)
+"${rec.disclosureText}"
+
+${clarLines ? "Clarifications\n" + clarLines : ""}Reported Aftermath
+${aftermathLines}
+
+Purpose
+This record preserves recollection at the moment of generation to assist efficient discussion.
+No legal conclusions are asserted.
+
+Integrity Marker
+Content Fingerprint (SHA-256): ${rec.hash}
+
+--------------------------------------------------------------------
+
+timestamped`
+  );
+}
+
+/** ---------- Init ---------- **/
+renderButtons(eventTypeRow, EVENT_TYPES, (k)=>state.eventType=k);
+renderButtons(agreementRow, AGREEMENTS, (k)=>state.agreement=k);
+renderChecks();
+
+resetBtn.addEventListener('click', ()=>{
+  state = { eventType:"", agreement:"", aftermath:new Set(), record:null, clarifications:[] };
+  dateOfEvent.value = "";
+  method.value = "";
+  disclosureText.value = "";
+  // reset button styles
+  [...eventTypeRow.querySelectorAll('button')].forEach(x=>x.classList.remove('primary'));
+  [...agreementRow.querySelectorAll('button')].forEach(x=>x.classList.remove('primary'));
+  renderChecks();
+  memoContent.classList.add('hidden');
+  postActions.classList.add('hidden');
+  metaLine.textContent = "";
+  location.hash = "";
+});
+
+generateBtn.addEventListener('click', async ()=>{
+  const missing = requireBasics();
+  if(missing.length){
+    alert("Missing: " + missing.join(", "));
+    return;
+  }
+
+  // gentle “anchor” feel: disable inputs briefly
+  generateBtn.disabled = true;
+  generateBtn.textContent = "Generating…";
+  setTimeout(()=>{ generateBtn.textContent = "Generate Record"; generateBtn.disabled = false; }, 450);
+
+  const gen = new Date();
+  const recordId = buildRecordId(gen);
+  const timeZone = tzName();
+  const generatedAt = formatLocal(gen);
+
+  const rec = {
+    recordId,
+    generatedAt,
+    timeZone,
+    eventType: state.eventType,
+    eventTypeShort: state.eventType.replace("_"," "),
+    dateOfEvent: dateOfEvent.value,
+    dateOfEventReadable: new Date(dateOfEvent.value + "T12:00:00").toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}),
+    method: method.value,
+    agreement: state.agreement,
+    agreementLabel: agreementLabel(state.agreement),
+    disclosureText: disclosureText.value.trim(),
+    aftermathKeys: Array.from(state.aftermath),
+    hash: ""
+  };
+
+  // hash the memo core + clarifications (integrity marker)
+  const coreText = JSON.stringify({
+    recordId: rec.recordId,
+    generatedAt: rec.generatedAt,
+    timeZone: rec.timeZone,
+    eventType: rec.eventType,
+    dateOfEvent: rec.dateOfEvent,
+    method: rec.method,
+    agreement: rec.agreement,
+    disclosureText: rec.disclosureText,
+    aftermathKeys: rec.aftermathKeys,
+    clarifications: state.clarifications
+  });
+  rec.hash = await sha256Hex(coreText);
+
+  state.record = rec;
+  renderMemo(rec);
+
+  // update share hint
+  shareHint.textContent = "";
+});
+
+copyEmailBtn.addEventListener('click', async ()=>{
+  if(!state.record) return;
+  await copyText(buildEmailText(state.record));
+});
+
+copyLinkBtn.addEventListener('click', async ()=>{
+  if(!state.record) return;
+  // rebuild hash including clarifications and updated hash
+  const coreText = JSON.stringify({
+    recordId: state.record.recordId,
+    generatedAt: state.record.generatedAt,
+    timeZone: state.record.timeZone,
+    eventType: state.record.eventType,
+    dateOfEvent: state.record.dateOfEvent,
+    method: state.record.method,
+    agreement: state.record.agreement,
+    disclosureText: state.record.disclosureText,
+    aftermathKeys: state.record.aftermathKeys,
+    clarifications: state.clarifications
+  });
+  state.record.hash = await sha256Hex(coreText);
+  renderMemo(state.record);
+
+  const url = buildShareLink(state.record);
+  await copyText(url);
+});
+
+printBtn.addEventListener('click', ()=>{
+  window.print();
+});
+
+addClarBtn.addEventListener('click', ()=>{
+  clarText.value = "";
+  clarBox.classList.remove('hidden');
+  clarText.focus();
+});
+
+cancelClarBtn.addEventListener('click', ()=>{
+  clarBox.classList.add('hidden');
+});
+
+attachClarBtn.addEventListener('click', async ()=>{
+  const t = clarText.value.trim();
+  if(!t) return alert("Type a clarification first.");
+  state.clarifications.push({ at: formatLocal(new Date()), text: t });
+
+  // update hash and rerender
+  const coreText = JSON.stringify({
+    recordId: state.record.recordId,
+    generatedAt: state.record.generatedAt,
+    timeZone: state.record.timeZone,
+    eventType: state.record.eventType,
+    dateOfEvent: state.record.dateOfEvent,
+    method: state.record.method,
+    agreement: state.record.agreement,
+    disclosureText: state.record.disclosureText,
+    aftermathKeys: state.record.aftermathKeys,
+    clarifications: state.clarifications
+  });
+  state.record.hash = await sha256Hex(coreText);
+  renderMemo(state.record);
+
+  clarBox.classList.add('hidden');
+});
+
+reviseBtn.addEventListener('click', async ()=>{
+  if(!state.record) return;
+
+  // Create a revised record (new ID + new generated timestamp) using current inputs + clarifications
+  const gen = new Date();
+  const recordId = buildRecordId(gen);
+  const timeZone = tzName();
+  const generatedAt = formatLocal(gen);
+
+  const rec = {
+    ...state.record,
+    recordId,
+    generatedAt,
+    timeZone
+  };
+
+  const coreText = JSON.stringify({
+    recordId: rec.recordId,
+    generatedAt: rec.generatedAt,
+    timeZone: rec.timeZone,
+    eventType: rec.eventType,
+    dateOfEvent: rec.dateOfEvent,
+    method: rec.method,
+    agreement: rec.agreement,
+    disclosureText: rec.disclosureText,
+    aftermathKeys: rec.aftermathKeys,
+    clarifications: state.clarifications
+  });
+  rec.hash = await sha256Hex(coreText);
+
+  state.record = rec;
+  renderMemo(rec);
+  shareHint.textContent = "Revised record created.";
+  setTimeout(()=>shareHint.textContent="", 1400);
+});
+
+/** ---------- View mode from share link ---------- **/
+(function boot(){
+  const payload = loadFromHash();
+  if(payload){
+    // hide input card and render memo directly
+    document.getElementById('inputCard').classList.add('hidden');
+
+    // restore clarifications
+    state.clarifications = Array.isArray(payload.clarifications) ? payload.clarifications : [];
+
+    state.record = {
+      recordId: payload.recordId,
+      generatedAt: payload.generatedAt,
+      timeZone: payload.timeZone,
+      eventType: payload.eventType,
+      eventTypeShort: (payload.eventType||"").replace("_"," "),
+      dateOfEvent: payload.dateOfEvent,
+      dateOfEventReadable: new Date(payload.dateOfEvent + "T12:00:00").toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}),
+      method: payload.method,
+      agreement: payload.agreement,
+      agreementLabel: agreementLabel(payload.agreement),
+      disclosureText: payload.disclosureText,
+      aftermathKeys: payload.aftermathKeys || [],
+      hash: payload.hash || ""
+    };
+    renderMemo(state.record);
+
+    // In view mode, keep actions minimal (attorney-friendly)
+    copyLinkBtn.classList.add('hidden');
+    addClarBtn.classList.add('hidden');
+    reviseBtn.classList.add('hidden');
+
+    shareHint.textContent = "View mode: readable record. No response required.";
+    setTimeout(()=>shareHint.textContent="", 2200);
+  }
+})();
+</script>
+</body>
+</html>
+
